@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "integer-review",
+  "id": "integer-division",
+  "version": 1,
+  "concepts": ["assignment_operators", "basic_operators"],
+  "title": { "zh": "起点前的三秒", "en": "Three seconds before zero" },
+  "prompt": {
+    "zh": "把 Python 的 x //= 3 移植到 C（int x）。每段长 3 秒，第 0 段从 0 开始。整数秒 x 可以为负，段号 q 始终向下取整。",
+    "en": "Port Python’s x //= 3 to C (int x). Each time slot lasts 3 seconds. Slot 0 starts at zero. Integer seconds x can be negative. Round the slot index q down."
+  },
+  "explanation": { "zh": "C 整数除法向零截断。除数为 3 时，只有余数为负才需要将商减一。对所有负数减一会错判 -3。", "en": "C integer division truncates toward zero. With divisor 3, subtract one only for negative remainders. Subtracting for all negatives breaks -3." },
+  "contract": "3q ≤ x < 3(q + 1)",
+  "domain": { "min": -100, "max": 100 },
+  "examples": [[0, 0], [7, 2]],
+  "source": { "language": "python", "code": "x //= 3" },
+  "candidates": [
+    { "id": "port", "language": "c", "code": "x = x / 3;" },
+    { "id": "float_store", "language": "c", "code": "x = x / 3.0;" },
+    { "id": "patch1", "language": "c", "code": "x = x / 3 - (x < 0);" },
+    { "id": "patch2", "language": "c", "code": "x = x / 3 - (x % 3 < 0);" }
+  ],
+  "reviewTargets": ["port", "patch1"],
+  "maxCases": 12
+}

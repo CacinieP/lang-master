@@ -4,6 +4,8 @@ import {
   saveProfile,
   loadProgress,
   saveProgress,
+  loadSubmissions,
+  saveSubmission,
   loadChallengeStats,
   saveChallengeStats,
   clearAllData,
@@ -144,5 +146,27 @@ describe('challenge stats persistence (issue #18)', () => {
     saveChallengeStats({ ...defaultChallengeStats(), bestScore: 100 });
     clearAllData();
     expect(localStorage.getItem('langmaster_challenge_stats')).toBeNull();
+  });
+});
+
+describe('OJ submissions', () => {
+  it('persists the last request per task separately from quiz progress and clears it', () => {
+    const first = { taskId: 'a', version: 1, revision: 'port', cases: [[-1, -1] as [number, number]] };
+    const second = { ...first, taskId: 'b' };
+    const fixed = { ...first, revision: 'patch2' };
+    expect(saveSubmission(first)).toBe(true);
+    expect(saveSubmission(second)).toBe(true);
+    expect(saveSubmission(fixed)).toBe(true);
+    expect(loadSubmissions()).toEqual({ a: fixed, b: second });
+    expect(loadProgress()).toEqual({});
+    clearAllData();
+    expect(loadSubmissions()).toEqual({});
+  });
+
+  it('falls back on damaged storage', () => {
+    for (const raw of ['null', '[]', '42', '{broken']) {
+      localStorage.setItem('langmaster_oj_submissions', raw);
+      expect(loadSubmissions()).toEqual({});
+    }
   });
 });

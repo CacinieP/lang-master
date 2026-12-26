@@ -47,3 +47,28 @@
 .btn-icon:hover {
   background: var(--bg-tertiary);
 }
+
+.header-oj {
+  font: 600 .9rem var(--font-sans);
+  border: 1px solid var(--accent-blue);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.header-oj:hover { border-color: var(--text-primary); }
+
+@media (max-width: 960px) {
+  .app-header .header-subtitle { display: none; }
+}
+@media (max-width: 560px) {
+  .app-layout .app-header { padding: 0 8px; }
+  .app-header .header-right, .app-header .header-left { gap: 3px; }
+  .app-header .header-title { font-size: 1rem; }
+  .app-header .challenge-label { display: none; }
+  .app-header .btn-icon, .app-header .btn-challenge, .header-oj { padding: 6px; font-size: .9rem; }
+}
+@media (max-width: 360px) {
+  .app-header .header-title { font-size: .85rem; }
+}

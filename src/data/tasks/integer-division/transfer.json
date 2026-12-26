@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "integer-review",
+  "id": "grid-transfer",
+  "version": 1,
+  "concepts": ["basic_operators", "assignment_operators"],
+  "title": { "zh": "跨越坐标原点", "en": "Across the origin" },
+  "prompt": {
+    "zh": "网格每格宽 5，坐标 0 是第 0 格的左端点。给定有符号整数坐标 x，找出它所在的格号 q。检查 Java 和 Rust 的实现。",
+    "en": "Each cell is 5 units wide. Cell 0 starts at coordinate 0. Find the cell q for a signed integer x. Review the Java and Rust implementations."
+  },
+  "explanation": { "zh": "Java 的 floorDiv 和 Rust 的 div_euclid 在除数为正时都向下取整。负数恰好整除时不需要调整商。", "en": "With a positive divisor, Java floorDiv and Rust div_euclid both round down. Exact negative multiples need no correction." },
+  "contract": "5q ≤ x < 5(q + 1)",
+  "domain": { "min": -100, "max": 100 },
+  "examples": [[0, 0], [14, 2]],
+  "candidates": [
+    { "id": "java_adjust", "language": "java", "code": "x = x / 5 - (x < 0 ? 1 : 0);" },
+    { "id": "rust_euclid", "language": "rust", "code": "x = x.div_euclid(5);" },
+    { "id": "rust_div", "language": "rust", "code": "x /= 5;" },
+    { "id": "java_floor", "language": "java", "code": "x = Math.floorDiv(x, 5);" }
+  ],
+  "reviewTargets": ["java_adjust", "rust_div"],
+  "maxCases": 12
+}
