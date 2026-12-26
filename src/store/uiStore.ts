@@ -3,7 +3,7 @@ import type { AlphaLanguage } from '@/types';
 import { ALPHA_LANGUAGES } from '@/types';
 import { shuffle } from '@/utils/shuffle';
 
-type View = 'welcome' | 'explore' | 'challenge';
+type View = 'welcome' | 'explore' | 'challenge' | 'oj';
 
 export interface ToastMessage {
   id: number;

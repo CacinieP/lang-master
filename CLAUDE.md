@@ -37,7 +37,7 @@
 - `npm run test` — Run tests (Vitest)
 
 ## Current Phase
-Alpha: Explore + Challenge modes, localStorage persistence, no sandbox execution
+Alpha: Explore, Challenge and OJ Lab. LocalStorage persistence. OJ uses trusted preset implementations. See docs/OJ.md for protocol and native parity tests.
 
 ## Testing
 Vitest (node env, no jsdom), colocated `*.test.ts`. Data-integrity suites in

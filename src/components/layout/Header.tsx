@@ -8,15 +8,18 @@ export function Header() {
   const darkMode = useUserStore((s) => s.profile.settings.dark_mode);
   const setDarkMode = useUserStore((s) => s.setDarkMode);
   const resetOnboarding = useUserStore((s) => s.resetOnboarding);
+  const view = useUIStore((s) => s.currentView);
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const setCurrentView = useUIStore((s) => s.setCurrentView);
 
   return (
     <header className="app-header">
       <div className="header-left">
-        <button className="btn-icon" onClick={toggleSidebar} aria-label={t('toggle_sidebar', uiLanguage)}>
-          ☰
-        </button>
+        {view !== 'oj' && (
+          <button className="btn-icon" onClick={toggleSidebar} aria-label={t('toggle_sidebar', uiLanguage)}>
+            ☰
+          </button>
+        )}
         <h1
           className="header-title"
           onDoubleClick={resetOnboarding}
@@ -27,13 +30,20 @@ export function Header() {
         <span className="header-subtitle">{t('app_subtitle', uiLanguage)}</span>
       </div>
       <nav className="header-right" aria-label="Header actions">
-        <button
-          className="btn-challenge"
-          onClick={() => setCurrentView('challenge')}
-          aria-label={t('challenge_btn', uiLanguage)}
-        >
-          ⚔ <span className="challenge-label">{t('challenge_btn', uiLanguage)}</span>
-        </button>
+        {view !== 'challenge' && (
+          <button className="header-oj" onClick={() => setCurrentView(view === 'oj' ? 'explore' : 'oj')}>
+            {view === 'oj' ? t('back_to_explore', uiLanguage) : t('oj_lab', uiLanguage)}
+          </button>
+        )}
+        {view !== 'oj' && (
+          <button
+            className="btn-challenge"
+            onClick={() => setCurrentView('challenge')}
+            aria-label={t('challenge_btn', uiLanguage)}
+          >
+            ⚔ <span className="challenge-label">{t('challenge_btn', uiLanguage)}</span>
+          </button>
+        )}
         <button
           className="btn-icon"
           onClick={() => setDarkMode(!darkMode)}

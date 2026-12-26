@@ -45,6 +45,7 @@ const translations: TranslationMap = {
   progress_unvisited: { zh: '未开始', en: 'Not started' },
   progress_practicing: { zh: '练习中', en: 'Practicing' },
   empty_select_concept: { zh: '从左侧选择一个概念开始探索', en: 'Select a concept from the sidebar to start exploring' },
+  oj_lab: { zh: 'OJ 练习', en: 'OJ Lab' },
   challenge_btn: { zh: '挑战', en: 'Challenge' },
   back_to_explore: { zh: '返回探索', en: 'Back to Explore' },
   challenge_start: { zh: '开始挑战', en: 'Start Challenge' },

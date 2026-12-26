@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useConceptStore } from '@/store/conceptStore';
 import { useUserStore } from '@/store/userStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -24,6 +24,8 @@ import { ToastContainer } from '@/components/common/Toast';
 
 import '@/components/layout/Header.css';
 import '@/components/concept/CodeBlock.css';
+
+const JudgeLab = lazy(() => import('@/components/oj/JudgeLab'));
 
 function App() {
   const initConcepts = useConceptStore((s) => s.init);
@@ -75,6 +77,20 @@ function App() {
 
   if (currentView === 'welcome' && !isOnboarded) {
     return <WelcomeScreen />;
+  }
+
+  if (currentView === 'oj') {
+    return (
+      <div className="app-layout">
+        <Header />
+        <main className="app-content">
+          <Suspense fallback={<p role="status">{lang === 'zh' ? '加载练习…' : 'Loading exercise…'}</p>}>
+            <JudgeLab />
+          </Suspense>
+        </main>
+        <ToastContainer />
+      </div>
+    );
   }
 
   if (currentView === 'challenge') {

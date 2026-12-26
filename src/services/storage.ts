@@ -1,4 +1,5 @@
 import type { UserProfile, ConceptProgress, ChallengeStats } from '@/types';
+import type { Submission } from '@/types/task';
 import { defaultProfile, defaultChallengeStats } from '@/types';
 
 const STORAGE_KEYS = {
@@ -7,6 +8,7 @@ const STORAGE_KEYS = {
   settings: 'langmaster_settings',
   ui_state: 'lm_ui_state',
   concept_cache: 'lm_concept_cache_hot',
+  oj: 'langmaster_oj_submissions',
   challenge_stats: 'langmaster_challenge_stats',
 } as const;
 
@@ -66,6 +68,16 @@ export function loadChallengeStats(): ChallengeStats {
 
 export function saveChallengeStats(stats: ChallengeStats): boolean {
   return write(STORAGE_KEYS.challenge_stats, stats);
+}
+
+// Keep OJ evidence separate from quiz mastery. Re-judge restored submissions.
+export function loadSubmissions(): Record<string, Submission> {
+  const data = read<Record<string, Submission>>(STORAGE_KEYS.oj, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export function saveSubmission(submission: Submission): boolean {
+  return write(STORAGE_KEYS.oj, { ...loadSubmissions(), [submission.taskId]: submission });
 }
 
 // --- Clear ---

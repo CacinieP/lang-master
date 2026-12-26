@@ -71,9 +71,13 @@ src/
 | [docs/PROGRAMMING-PHILOSOPHY.md](docs/PROGRAMMING-PHILOSOPHY.md) | Programming philosophy research (paradigms, types, errors, memory, concurrency) |
 | [docs/RANKINGS-RESEARCH.md](docs/RANKINGS-RESEARCH.md) | TIOBE/PYPL/SO ranking data and language selection rationale |
 
+## OJ Lab · v0.3
+
+Open **OJ Lab** after onboarding. Probe the Python-to-C port, choose a patch, and submit test cases that expose both faulty implementations. Try the Java/Rust grid exercise next. The browser and [JSON CLI](docs/OJ.md) share a deterministic judge for preset implementations.
+
 ## Status
 
-**Current phase: Alpha development** — React + TypeScript + Vite web app, 4 languages (Python/C/Java/Rust) × P1-P3 concepts × explore + challenge modes.
+**Current phase: Alpha development** — React + TypeScript + Vite web app, 4 languages (Python/C/Java/Rust) × P1-P3 concepts × Explore, Challenge and OJ Lab.
 
 Live demo: [https://caciniep.github.io/lang-master/](https://caciniep.github.io/lang-master/)
 
@@ -175,9 +179,13 @@ src/
 | [docs/PROGRAMMING-PHILOSOPHY.md](docs/PROGRAMMING-PHILOSOPHY.md) | 编程哲学调研（范式、类型、错误、内存、并发） |
 | [docs/RANKINGS-RESEARCH.md](docs/RANKINGS-RESEARCH.md) | TIOBE/PYPL/SO排行榜数据与语言选定理由 |
 
+## OJ 练习 · v0.3
+
+完成引导后，在顶部进入 **OJ 练习**。先试跑 Python 移植到 C 的整数除法题，选择补丁并提交能识别两类错误的测试，再尝试 Java 和 Rust 的网格迁移题。网页和 [JSON 命令行](docs/OJ.md) 共用同一套预设实现判题引擎。
+
 ## 状态
 
-**当前阶段：Alpha 开发** — React + TypeScript + Vite Web 应用，4语言(Python/C/Java/Rust) × P1-P3概念 × 探索 + 挑战模式。
+**当前阶段：Alpha 开发** — React + TypeScript + Vite Web 应用，4语言(Python/C/Java/Rust) × P1-P3概念 × 探索、挑战和 OJ 练习。
 
 在线体验：[https://caciniep.github.io/lang-master/](https://caciniep.github.io/lang-master/)
 
