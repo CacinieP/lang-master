@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { updateProgressAfterQuiz } from '@/services/masteryTracker';
 import { useProgressStore } from './progressStore';
 import { defaultConceptProgress, defaultProfile } from '@/types';
 import type { Layer } from '@/types';
@@ -128,6 +129,25 @@ describe('progressStore', () => {
     expect(current.attempts).toBe(3);
     expect(current.question_evidence?.q2.first.correct).toBe(false);
     expect(current.mastery_score).toBe(0.125);
+  });
+
+  it('keeps both questions when another tab saves during a write failure', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('quota'); });
+    record('q1', false);
+    const other = updateProgressAfterQuiz(undefined, 'lexical', {
+      testId: 'q2', correct: true, mode: 'challenge',
+    });
+    localStorage.setItem('langmaster_progress', JSON.stringify({ alpha: other }));
+    record('q1');
+    useProgressStore.getState().load(conceptLayers, totals);
+    const current = useProgressStore.getState().conceptProgress.alpha;
+    expect(current.mastery_score).toBe(0.125);
+    expect(current.attempts).toBe(3);
+    expect(current.question_evidence?.q1).toMatchObject({
+      first: { correct: false }, last: { kind: 'retry' }, attempts: 2,
+    });
+    expect(current.question_evidence?.q2.first.mode).toBe('challenge');
+    expect(current.layer_progress.lexical).toBe(current.mastery_score);
   });
 
   it('does not change mastered concepts or layer totals on a retry', () => {

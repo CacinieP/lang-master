@@ -71,12 +71,47 @@ export function updateProgressAfterQuiz(
   if (retry) return next;
 
   if (!progress.question_evidence) next.legacy_mastery_score = progress.mastery_score;
-  next.mastery_score = calculateMastery(next);
-  next.status = getConceptStatus(next);
-  if (next.status === 'mastered') next.best_result = 'mastered';
-  else if (correct && next.best_result === 'partial') next.best_result = 'passed';
-  next.layer_progress = { ...progress.layer_progress, [layer]: next.mastery_score };
-  return next;
+  if (correct && next.best_result === 'partial') next.best_result = 'passed';
+  return withMastery(next, layer);
+}
+
+function withMastery(progress: ConceptProgress, layer: Layer): ConceptProgress {
+  const score = calculateMastery(progress);
+  const status = getConceptStatus(progress);
+  return {
+    ...progress, status,
+    mastery_score: score,
+    best_result: status === 'mastered' ? 'mastered' : progress.best_result,
+    layer_progress: { ...progress.layer_progress, [layer]: score },
+  };
+}
+
+// A failed write and a successful write in another tab can advance different
+// questions on the same concept. Compare per-question counts, not concept totals.
+export function reconcileProgress(
+  saved: ConceptProgress | undefined,
+  local: ConceptProgress,
+  layer: Layer,
+): ConceptProgress {
+  if (!saved) return local;
+  const questions = { ...saved.question_evidence };
+  let extraAttempts = 0;
+  for (const [id, evidence] of Object.entries(local.question_evidence ?? {})) {
+    const savedCount = questions[id]?.attempts ?? 0;
+    if (evidence.attempts <= savedCount) continue;
+    questions[id] = evidence;
+    extraAttempts += evidence.attempts - savedCount;
+  }
+  if (!extraAttempts) return saved;
+
+  return withMastery({
+    ...local, ...saved,
+    attempts: saved.attempts + extraAttempts,
+    last_attempted_at: Math.max(local.last_attempted_at, saved.last_attempted_at),
+    best_result: saved.best_result === 'mastered' || local.best_result === 'partial'
+      ? saved.best_result : local.best_result,
+    question_evidence: questions,
+  }, layer);
 }
 
 export function calculateLayerProgress(

@@ -3,7 +3,7 @@ import type { ConceptProgress, ConceptStatus, Layer } from '@/types';
 import { loadProgress, saveProgress } from '@/services/storage';
 import {
   calculateLayerProgress, calculateMastery, getConceptStatus, isMastered,
-  updateProgressAfterQuiz, type QuizResult,
+  reconcileProgress, updateProgressAfterQuiz, type QuizResult,
 } from '@/services/masteryTracker';
 import { useUIStore } from './uiStore';
 import { useUserStore } from './userStore';
@@ -36,11 +36,10 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
 
   recordQuizResult: (conceptId, layer, result) => {
     const { conceptProgress, conceptLayers, totalPerLayer } = get();
-    // Another tab may have recorded the first answer since load. Prefer the
-    // saved copy unless this tab has newer attempts that failed to persist.
     const newProgress = { ...loadProgress() };
     for (const [id, local] of Object.entries(conceptProgress)) {
-      if (!newProgress[id] || local.attempts > newProgress[id].attempts) newProgress[id] = local;
+      const knownLayer = id === conceptId ? layer : conceptLayers[id];
+      if (knownLayer) newProgress[id] = reconcileProgress(newProgress[id], local, knownLayer);
     }
     newProgress[conceptId] = updateProgressAfterQuiz(newProgress[conceptId], layer, result);
     const layerProgress = calculateLayerProgress(newProgress, conceptLayers, totalPerLayer);
