@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChallengeStore } from './challengeStore';
 import { useProgressStore } from './progressStore';
 import { DEFAULT_CONFIG } from '@/services/challengeEngine';
-import { defaultConceptProgress, defaultChallengeStats } from '@/types';
+import { defaultChallengeStats } from '@/types';
 import { loadChallengeStats } from '@/services/storage';
 import type { Layer } from '@/types';
 
@@ -253,27 +253,68 @@ describe('challenge mastery integration (issue #17)', () => {
     const problem = startWithConcept('literal_values');
     useChallengeStore.getState().submitAnswer(problem.test.id, problem.test.correct_answer);
     const progress = useProgressStore.getState();
-    expect(progress.getMasteryScore('literal_values')).toBeCloseTo(0.3);
+    expect(progress.getMasteryScore('literal_values')).toBe(0.25);
     expect(progress.getConceptStatus('literal_values')).toBe('practicing');
     const persisted = JSON.parse(localStorage.getItem('langmaster_progress')!);
     expect(persisted.literal_values.attempts).toBe(1);
+    expect(persisted.literal_values.question_evidence[problem.test.id].first.mode).toBe('challenge');
   });
 
   it('a wrong challenge answer lowers mastery like explore mode', () => {
-    useProgressStore.setState({
-      conceptProgress: { literal_values: { ...defaultConceptProgress(), mastery_score: 0.5, attempts: 2 } },
+    const { concept, test } = startWithConcept('literal_values');
+    const other = concept.semantic_tests.find(t => t.id !== test.id)!;
+    useProgressStore.getState().recordQuizResult(concept.id, concept.layer, {
+      testId: other.id, correct: true, mode: 'explore',
     });
-    const problem = startWithConcept('literal_values');
-    const wrong = problem.test.options.find((o) => o !== problem.test.correct_answer)!;
-    useChallengeStore.getState().submitAnswer(problem.test.id, wrong);
-    expect(useProgressStore.getState().getMasteryScore('literal_values')).toBeCloseTo(0.45);
+    const wrong = test.options.find(o => o !== test.correct_answer)!;
+    useChallengeStore.getState().submitAnswer(test.id, wrong);
+    expect(useProgressStore.getState().getMasteryScore(concept.id)).toBe(0.125);
   });
 
-  it('repeated correct answers can master a concept through challenge alone', () => {
-    const problem = startWithConcept('literal_values');
+  it('cannot master a concept by repeating the same challenge question (issue #37)', () => {
+    const { concept, test } = startWithConcept('literal_values');
     for (let i = 0; i < 3; i++) {
       useChallengeStore.setState({ showingFeedback: false });
-      useChallengeStore.getState().submitAnswer(problem.test.id, problem.test.correct_answer);
+      useChallengeStore.getState().submitAnswer(test.id, test.correct_answer);
+    }
+    const progress = useProgressStore.getState();
+    expect(progress.getMasteryScore(concept.id)).toBe(0.25);
+    expect(progress.getConceptStatus(concept.id)).toBe('practicing');
+    expect(progress.getMasteredConceptIds().size).toBe(0);
+    expect(progress.layerProgress.lexical).toBe(0);
+  });
+
+  it('shares evidence with explore after reload while still awarding game points', () => {
+    const { concept, test } = startWithConcept('literal_values');
+    useProgressStore.getState().recordQuizResult(concept.id, concept.layer, {
+      testId: test.id, correct: false, mode: 'explore',
+    });
+    useProgressStore.getState().load(conceptLayers, totals);
+    useChallengeStore.getState().submitAnswer(test.id, test.correct_answer);
+    expect(useChallengeStore.getState().score).toBeGreaterThan(0);
+    const progress = useProgressStore.getState();
+    expect(progress.getMasteryScore(concept.id)).toBe(0);
+    expect(progress.conceptProgress[concept.id].question_evidence?.[test.id]).toMatchObject({
+      first: { mode: 'explore', correct: false },
+      last: { mode: 'challenge', correct: true, kind: 'retry' },
+      attempts: 2, scored_attempts: 1,
+    });
+  });
+
+  it('ignores stale question IDs instead of crediting the current problem', () => {
+    const { test } = startWithConcept('literal_values');
+    useChallengeStore.getState().submitAnswer('stale-id', test.correct_answer);
+    expect(useChallengeStore.getState().answers).toEqual([]);
+    expect(useProgressStore.getState().conceptProgress).toEqual({});
+  });
+
+  it('can still master a concept through distinct challenge questions alone', () => {
+    const { concept } = startWithConcept('literal_values');
+    const problems = useChallengeStore.getState().problems.filter(p => p.concept.id === concept.id);
+    useChallengeStore.setState({ problems, currentIndex: 0 });
+    for (const { test } of problems) {
+      useChallengeStore.getState().submitAnswer(test.id, test.correct_answer);
+      useChallengeStore.getState().nextProblem();
     }
     const progress = useProgressStore.getState();
     expect(progress.getConceptStatus('literal_values')).toBe('mastered');

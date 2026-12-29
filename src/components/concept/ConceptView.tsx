@@ -57,7 +57,7 @@ export function ConceptView({ concept }: Props) {
 
         {trapPanelOpen && <TrapAdvisor concept={concept} />}
 
-        {quizPanelOpen && <SemanticQuiz concept={concept} />}
+        {quizPanelOpen && <SemanticQuiz key={concept.id} concept={concept} />}
       </div>
     </div>
   );

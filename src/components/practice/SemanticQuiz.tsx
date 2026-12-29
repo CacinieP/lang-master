@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ConceptNode } from '@/types';
+import { REVIEW_HOURS } from '@/services/masteryTracker';
 import { checkAnswer } from '@/services/semanticValidator';
 import { useProgressStore } from '@/store/progressStore';
 import { useUserStore } from '@/store/userStore';
@@ -15,8 +16,10 @@ export function SemanticQuiz({ concept }: Props) {
   const [currentTestIndex, setCurrentTestIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [showResult, setShowResult] = useState(false);
+  const submittedTest = useRef<string | null>(null);
   const [results, setResults] = useState<boolean[]>([]);
   const recordQuizResult = useProgressStore((s) => s.recordQuizResult);
+  const mastery = useProgressStore((s) => s.getMasteryScore(concept.id));
   const uiLanguage = useUserStore((s) => s.profile.ui_language);
   const zh = uiLanguage === 'zh';
 
@@ -25,10 +28,14 @@ export function SemanticQuiz({ concept }: Props) {
   const test = tests[currentTestIndex];
 
   const handleSubmit = () => {
-    if (!test || !selectedAnswer) return;
+    // Two callbacks can run before React commits showResult.
+    if (!test || !selectedAnswer || showResult || submittedTest.current === test.id) return;
+    submittedTest.current = test.id;
     setShowResult(true);
     const result = checkAnswer(test, selectedAnswer, uiLanguage);
-    recordQuizResult(concept.id, concept.layer, result.correct);
+    recordQuizResult(concept.id, concept.layer, {
+      testId: test.id, correct: result.correct, mode: 'explore',
+    });
     setResults((prev) => [...prev, result.correct]);
   };
 
@@ -41,6 +48,8 @@ export function SemanticQuiz({ concept }: Props) {
   };
 
   const handleRetry = () => {
+    // Only reset this round. The progress store recognizes retries by test ID.
+    submittedTest.current = null;
     setCurrentTestIndex(0);
     setSelectedAnswer(null);
     setShowResult(false);
@@ -96,6 +105,10 @@ export function SemanticQuiz({ concept }: Props) {
           <div className="quiz-summary-bar">
             <div className="quiz-summary-fill" style={{ width: `${(correctCount / tests.length) * 100}%` }} />
           </div>
+          <p className="quiz-mastery">
+            {t('quiz_mastery', uiLanguage)} {Math.round(mastery * 1000) / 10}%
+            {' · '}{t('quiz_review_hint', uiLanguage).replace('{hours}', String(REVIEW_HOURS))}
+          </p>
         </div>
         <button className="btn-primary" onClick={handleRetry}>
           {zh ? '重新测验' : 'Retry'}

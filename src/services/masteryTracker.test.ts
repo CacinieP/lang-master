@@ -16,7 +16,7 @@ function progressWith(overrides: Partial<ConceptProgress>): ConceptProgress {
 }
 
 describe('mastery threshold', () => {
-  it('calculateMastery returns the stored score', () => {
+  it('uses the stored score when there is no question evidence', () => {
     expect(calculateMastery(progressWith({ mastery_score: 0.42 }))).toBe(0.42);
   });
 
@@ -36,51 +36,104 @@ describe('getConceptStatus', () => {
   });
 });
 
-describe('updateProgressAfterQuiz', () => {
-  it('passing adds 0.3 and increments attempts', () => {
-    const next = updateProgressAfterQuiz(undefined, true, LAYER);
-    expect(next.mastery_score).toBeCloseTo(0.3);
-    expect(next.attempts).toBe(1);
-    expect(next.status).toBe('practicing');
-    expect(next.best_result).toBe('passed');
-    expect(next.layer_progress.lexical).toBeCloseTo(0.2);
-    expect(next.last_attempted_at).toBeGreaterThan(0);
+describe('question evidence (issue #37)', () => {
+  const day = 24 * 60 * 60 * 1000;
+  function answer(p: ConceptProgress | undefined, testId: string, correct: boolean, at = 0) {
+    return updateProgressAfterQuiz(p, LAYER, { testId, correct, mode: 'explore' }, at);
+  }
+
+  it('counts ten correct attempts on a single test only once', () => {
+    let p = answer(undefined, 'q1', true);
+    for (let i = 1; i < 10; i++) {
+      p = answer(p, 'q1', true, i);
+      expect(p.mastery_score).toBe(0.25);
+      expect(p.status).toBe('practicing');
+      expect(p.layer_progress.lexical).toBe(0.25);
+    }
+    expect(p.attempts).toBe(10);
+    expect(p.last_attempted_at).toBe(9);
+    expect(p.best_result).toBe('passed');
+    expect(p.question_evidence).toEqual({
+      q1: {
+        attempts: 10, scored_attempts: 1,
+        first: { at: 0, correct: true, mode: 'explore', kind: 'first' },
+        scored: { at: 0, correct: true, mode: 'explore', kind: 'first' },
+        last: { at: 9, correct: true, mode: 'explore', kind: 'retry' },
+      },
+    });
   });
 
-  it('failing subtracts 0.05 and keeps best_result', () => {
-    const existing = progressWith({ mastery_score: 0.5, attempts: 3, best_result: 'passed' });
-    const next = updateProgressAfterQuiz(existing, false, LAYER);
-    expect(next.mastery_score).toBeCloseTo(0.45);
-    expect(next.attempts).toBe(4);
-    expect(next.best_result).toBe('passed');
-    expect(next.layer_progress.lexical).toBe(0);
+  it('retains a first miss through retries, then replaces it at 24h without moving the deadline', () => {
+    const miss = answer(undefined, 'q1', false);
+    const retry = answer(miss, 'q1', true, day - 1);
+    expect(retry.mastery_score).toBe(0);
+    expect(retry.best_result).toBe('partial');
+    expect(retry.question_evidence?.q1.scored.correct).toBe(false);
+    const review = answer(retry, 'q1', true, day);
+    expect(review.mastery_score).toBe(0.25);
+    expect(review.question_evidence?.q1).toMatchObject({
+      attempts: 3, scored_attempts: 2,
+      first: { correct: false, at: 0 },
+      scored: { correct: true, at: day, kind: 'review' },
+    });
+    expect(answer(review, 'q1', true, 2 * day).mastery_score).toBe(0.25);
   });
 
-  it('clamps the score into [0, 1]', () => {
-    const low = updateProgressAfterQuiz(progressWith({ mastery_score: 0.02 }), false, LAYER);
-    expect(low.mastery_score).toBe(0);
-    const high = updateProgressAfterQuiz(progressWith({ mastery_score: 0.9 }), true, LAYER);
-    expect(high.mastery_score).toBe(1);
+  it('lets learners recover from a failed round only through spaced review', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    let p = defaultConceptProgress();
+    for (const id of ids) p = answer(p, id, false);
+    for (const id of ids) p = answer(p, id, true, day - 1);
+    expect(p.mastery_score).toBe(0);
+    expect(p.best_result).toBe('partial');
+    for (const id of ids) p = answer(p, id, true, day);
+    expect(p.mastery_score).toBe(1);
+    expect(p.status).toBe('mastered');
+    expect(p.layer_progress.lexical).toBe(1);
+    expect(p.attempts).toBe(15);
+    expect(Object.keys(p.question_evidence!)).toHaveLength(5);
   });
 
-  it('marks mastered once the threshold is crossed', () => {
-    const next = updateProgressAfterQuiz(progressWith({ mastery_score: 0.6, attempts: 2 }), true, LAYER);
-    expect(next.mastery_score).toBeCloseTo(0.9);
-    expect(next.status).toBe('mastered');
-    expect(next.best_result).toBe('mastered');
+  it('deducts half a correct answer for a miss, even when the miss came first', () => {
+    const rightFirst = answer(answer(undefined, 'a', true), 'b', false);
+    const wrongFirst = answer(answer(undefined, 'b', false), 'a', true);
+    expect(rightFirst.mastery_score).toBe(0.125);
+    expect(wrongFirst.mastery_score).toBe(rightFirst.mastery_score);
+    expect(rightFirst.best_result).toBe('passed');
+    expect(answer(rightFirst, 'c', false).mastery_score).toBe(0);
   });
 
-  it('caps layer_progress at 1', () => {
-    const existing = progressWith({ layer_progress: { ...defaultConceptProgress().layer_progress, lexical: 0.95 } });
-    const next = updateProgressAfterQuiz(existing, true, LAYER);
-    expect(next.layer_progress.lexical).toBe(1);
+  it('requires distinct questions, caps mastery, and keeps the historical best after a failed review', () => {
+    let p = defaultConceptProgress();
+    for (const id of ['a', 'b', 'c']) p = answer(p, id, true);
+    expect(p.status).toBe('practicing');
+    p = answer(p, 'd', true);
+    expect(p.status).toBe('mastered');
+    expect(p.best_result).toBe('mastered');
+    expect(answer(p, 'e', true).mastery_score).toBe(1);
+    p = answer(p, 'e', false);
+    expect(p.mastery_score).toBe(0.875);
+    expect(p.status).toBe('mastered');
+
+    const retry = answer(p, 'a', false, day - 1);
+    expect(retry.status).toBe('mastered');
+    expect(retry.mastery_score).toBe(p.mastery_score);
+    expect(retry.layer_progress).toEqual(p.layer_progress);
+    const review = answer(retry, 'a', false, day);
+    expect(review.status).toBe('practicing');
+    expect(review.mastery_score).toBe(0.5);
+    expect(review.best_result).toBe('mastered');
   });
 
-  it('does not mutate the existing progress object', () => {
-    const existing = progressWith({ mastery_score: 0.3, attempts: 1 });
-    const snapshot = JSON.stringify(existing);
-    updateProgressAfterQuiz(existing, true, LAYER);
-    expect(JSON.stringify(existing)).toBe(snapshot);
+  it('keeps cooldowns per question and does not mutate previous evidence', () => {
+    const original = answer(answer(undefined, 'early', false), 'late', false, 1000);
+    const snapshot = structuredClone(original);
+    const early = answer(original, 'early', true, day);
+    const late = answer(early, 'late', true, day);
+    expect(original).toEqual(snapshot);
+    expect(late.question_evidence?.early.last.kind).toBe('review');
+    expect(late.question_evidence?.late.last.kind).toBe('retry');
+    expect(late.mastery_score).toBe(0.125);
   });
 });
 

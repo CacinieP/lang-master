@@ -89,7 +89,7 @@ export const useChallengeStore = create<ChallengeState>((set, get) => ({
     if (state.status !== 'playing' || state.showingFeedback) return;
     const { problems, currentIndex, streak, maxStreak, score, config, timeRemaining, answers } = state;
     const problem = problems[currentIndex];
-    if (!problem) return;
+    if (!problem || testId !== problem.test.id) return;
 
     const correct = selected === problem.test.correct_answer;
     const timeMs = Date.now() - state.problemStartedAt;
@@ -105,7 +105,9 @@ export const useChallengeStore = create<ChallengeState>((set, get) => ({
 
     const answer: Answer = { testId, selected, correct, timeMs, score: points };
     // Challenge practice feeds the same mastery system as explore mode (issue #17).
-    useProgressStore.getState().recordQuizResult(problem.concept.id, problem.concept.layer, correct);
+    useProgressStore.getState().recordQuizResult(problem.concept.id, problem.concept.layer, {
+      testId: problem.test.id, correct, mode: 'challenge',
+    });
     set({
       answers: [...answers, answer],
       score: score + points,
