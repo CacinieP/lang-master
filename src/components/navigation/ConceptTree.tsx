@@ -1,4 +1,5 @@
 import { useConceptStore } from '@/store/conceptStore';
+import { getConceptStatus } from '@/services/masteryTracker';
 import { useProgressStore } from '@/store/progressStore';
 import { useUserStore } from '@/store/userStore';
 import { CATEGORIES } from '@/data/constants';
@@ -8,7 +9,7 @@ import './ConceptTree.css';
 export function ConceptTree() {
   const setActiveConcept = useConceptStore((s) => s.setActiveConcept);
   const activeConceptId = useConceptStore((s) => s.activeConceptId);
-  const getConceptStatus = useProgressStore((s) => s.getConceptStatus);
+  const progress = useProgressStore((s) => s.conceptProgress);
   const uiLanguage = useUserStore((s) => s.profile.ui_language);
 
   return (
@@ -22,7 +23,7 @@ export function ConceptTree() {
             <ConceptTreeNode
               key={id}
               conceptId={id}
-              status={getConceptStatus(id)}
+              status={getConceptStatus(progress[id])}
               isActive={activeConceptId === id}
               onSelect={() => setActiveConcept(id)}
               uiLanguage={uiLanguage}

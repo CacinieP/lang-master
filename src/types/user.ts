@@ -9,12 +9,30 @@ export interface LanguageExperience {
   self_assessed: boolean;
 }
 
+export interface QuizAttempt {
+  at: number;
+  correct: boolean;
+  mode: 'explore' | 'challenge';
+  kind: 'first' | 'review' | 'retry';
+}
+
+// Keep bounded evidence, even when a learner practices a question many times.
+export interface QuestionEvidence {
+  attempts: number;
+  scored_attempts: number;
+  first: QuizAttempt;
+  scored: QuizAttempt;
+  last: QuizAttempt;
+}
+
 export interface ConceptProgress {
   status: ConceptStatus;
   attempts: number;
   last_attempted_at: number;
   best_result: 'partial' | 'passed' | 'mastered';
   mastery_score: number; // 0-1
+  legacy_mastery_score?: number; // pre-evidence aggregate, never added to new scores
+  question_evidence?: Record<string, QuestionEvidence>; // keyed by test.id, absent in v0.2 saves
   layer_progress: Record<Layer, number>;
   language_progress: Partial<Record<AlphaLanguage, number>>;
 }
@@ -68,6 +86,7 @@ export function defaultConceptProgress(): ConceptProgress {
     last_attempted_at: 0,
     best_result: 'partial',
     mastery_score: 0,
+    question_evidence: {},
     layer_progress: {
       lexical: 0,
       morphological: 0,

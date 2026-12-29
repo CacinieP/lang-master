@@ -56,6 +56,11 @@ const translations: TranslationMap = {
   quiz_view_results: { zh: '查看结果', en: 'View Results' },
   quiz_next: { zh: '下一题', en: 'Next' },
   quiz_retry: { zh: '重新测验', en: 'Retry' },
+  quiz_mastery: { zh: '概念掌握度', en: 'Concept mastery' },
+  quiz_review_hint: {
+    zh: '每题首答计分。距该题上次计分满 {hours} 小时后再答可更新结果，期间重练不影响掌握度。',
+    en: 'Each question counts once. A new answer replaces the previous result {hours} hours or more after the last scored attempt. Earlier retries are practice only.',
+  },
   dark_mode: { zh: '切换主题', en: 'Toggle theme' },
   switch_lang: { zh: 'EN', en: '中文' },
   save_failed: { zh: '保存失败，请检查浏览器存储空间', en: 'Save failed — check browser storage' },

@@ -17,6 +17,12 @@ function createLocalStorageMock() {
   };
 }
 
+function record(testId: string, correct = true, conceptId = 'alpha') {
+  useProgressStore.getState().recordQuizResult(conceptId, 'lexical', {
+    testId, correct, mode: 'explore',
+  });
+}
+
 const conceptLayers: Record<string, Layer> = { alpha: 'lexical', beta: 'lexical' };
 const totals: Record<Layer, number> = { lexical: 2, morphological: 0, syntax: 0, semantic: 0, pragmatic: 0 };
 
@@ -35,29 +41,99 @@ afterEach(() => {
 });
 
 describe('progressStore', () => {
-  it('load reads persisted progress and computes layer fractions', () => {
+  it('loads legacy aggregates without inventing evidence or adding them to new scores', () => {
+    const legacy = { ...defaultConceptProgress(), attempts: 3, mastery_score: 0.9, best_result: 'mastered' };
+    delete legacy.question_evidence;
     localStorage.setItem(
       'langmaster_progress',
-      JSON.stringify({ alpha: { ...defaultConceptProgress(), mastery_score: 0.9 } }),
+      JSON.stringify({ alpha: legacy }),
     );
     useProgressStore.getState().load(conceptLayers, totals);
     expect(useProgressStore.getState().getMasteryScore('alpha')).toBe(0.9);
     expect(useProgressStore.getState().layerProgress.lexical).toBeCloseTo(0.5);
+    record('q1');
+    useProgressStore.getState().load(conceptLayers, totals);
+    record('q1');
+    const current = useProgressStore.getState().conceptProgress.alpha;
+    expect(current.attempts).toBe(5);
+    expect(current.best_result).toBe('mastered');
+    expect(current.mastery_score).toBe(0.9);
+    expect(Object.keys(current.question_evidence!)).toEqual(['q1']);
+    for (const id of ['q2', 'q3', 'q4']) record(id, false);
+    const reassessed = useProgressStore.getState().conceptProgress.alpha;
+    expect(reassessed.mastery_score).toBe(0);
+    expect(reassessed.status).toBe('practicing');
+    expect(reassessed.best_result).toBe('mastered');
+  });
+
+  it('cannot top up a legacy score by replaying a single question', () => {
+    const legacy = { ...defaultConceptProgress(), attempts: 2, mastery_score: 0.6 };
+    delete legacy.question_evidence;
+    localStorage.setItem('langmaster_progress', JSON.stringify({ alpha: legacy }));
+    useProgressStore.getState().load(conceptLayers, totals);
+    record('q1');
+    record('q1');
+    expect(useProgressStore.getState().getMasteryScore('alpha')).toBe(0.6);
+    expect(useProgressStore.getState().getConceptStatus('alpha')).toBe('practicing');
   });
 
   it('recordQuizResult updates mastery, status and persistence', () => {
     useProgressStore.getState().load(conceptLayers, totals);
-    useProgressStore.getState().recordQuizResult('alpha', 'lexical', true);
+    record('q1');
     const s = useProgressStore.getState();
-    expect(s.getMasteryScore('alpha')).toBeCloseTo(0.3);
+    expect(s.getMasteryScore('alpha')).toBe(0.25);
     expect(s.getConceptStatus('alpha')).toBe('practicing');
     const persisted = JSON.parse(localStorage.getItem('langmaster_progress')!);
     expect(persisted.alpha.attempts).toBe(1);
   });
 
-  it('tracks mastered concepts across repeated passes', () => {
+  it('keeps first answers across reloads and scopes evidence to its concept', () => {
     useProgressStore.getState().load(conceptLayers, totals);
-    for (let i = 0; i < 3; i++) useProgressStore.getState().recordQuizResult('alpha', 'lexical', true);
+    record('q1', false);
+    useProgressStore.getState().load(conceptLayers, totals);
+    record('q1');
+    record('q1', true, 'beta');
+    useProgressStore.getState().load(conceptLayers, totals);
+    const s = useProgressStore.getState();
+    expect(s.getMasteryScore('alpha')).toBe(0);
+    expect(s.getMasteryScore('beta')).toBe(0.25);
+    expect(s.conceptProgress.alpha.question_evidence?.q1).toMatchObject({
+      first: { correct: false }, last: { kind: 'retry', correct: true },
+      attempts: 2, scored_attempts: 1,
+    });
+  });
+
+  it('does not overwrite earlier evidence from another tab with stale state', () => {
+    record('q1');
+    const stale = useProgressStore.getState().conceptProgress;
+    record('q2', false);
+    record('other', true, 'beta');
+    useProgressStore.setState({ conceptProgress: stale });
+    record('q2');
+    useProgressStore.getState().load(conceptLayers, totals);
+    const { alpha, beta } = useProgressStore.getState().conceptProgress;
+    expect(alpha.mastery_score).toBe(0.125);
+    expect(alpha.question_evidence?.q2.first.correct).toBe(false);
+    expect(alpha.question_evidence?.q2.last.kind).toBe('retry');
+    expect(beta.attempts).toBe(1);
+  });
+
+  it('keeps unsaved first answers in memory through a temporary storage failure', () => {
+    record('q1');
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('quota'); });
+    record('q2', false);
+    record('q2');
+    useProgressStore.getState().load(conceptLayers, totals);
+    const current = useProgressStore.getState().conceptProgress.alpha;
+    expect(current.attempts).toBe(3);
+    expect(current.question_evidence?.q2.first.correct).toBe(false);
+    expect(current.mastery_score).toBe(0.125);
+  });
+
+  it('does not change mastered concepts or layer totals on a retry', () => {
+    useProgressStore.getState().load(conceptLayers, totals);
+    for (const id of ['a', 'b', 'c', 'd']) record(id);
+    record('a', false);
     const s = useProgressStore.getState();
     expect(s.getConceptStatus('alpha')).toBe('mastered');
     expect([...s.getMasteredConceptIds()]).toEqual(['alpha']);
@@ -86,7 +162,7 @@ describe('save-failure toast localization (issue #19)', () => {
     useUserStore.setState({ profile: { ...defaultProfile(), ui_language: 'en' } });
     useUIStore.setState({ toasts: [] });
     useProgressStore.getState().load(conceptLayers, totals);
-    useProgressStore.getState().recordQuizResult('alpha', 'lexical', true);
+    record('q1');
     const toasts = useUIStore.getState().toasts;
     expect(toasts).toHaveLength(1);
     expect(toasts[0].text).toBe('Save failed — check browser storage');

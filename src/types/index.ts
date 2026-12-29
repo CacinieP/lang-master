@@ -14,6 +14,8 @@ export type {
   ConceptStatus,
   Proficiency,
   LanguageExperience,
+  QuizAttempt,
+  QuestionEvidence,
   ConceptProgress,
   UserProfile,
   UserSettings,

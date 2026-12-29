@@ -33,9 +33,10 @@ USER_PROFILE                    ← 用户档案（类比 Typing Master 的 sess
 ├── concept_progress{}          ← 每概念掌握状态
 │   ├── concept_id              ←
 │   ├── status                  ← unvisited/exploring/practicing/mastered
-│   ├── layer_status{}          ← 每层掌握状态
-│   ├── attempts[]              ← 尝试记录
-│   └── last_accessed           ← 时间戳
+│   ├── layer_progress{}        ← 每层掌握状态
+│   ├── attempts                ← 作答总次数，含重练
+│   ├── question_evidence{}     ← 按题号记录首答、最近计分和最近作答
+│   └── last_attempted_at       ← 最近一次作答时间戳
 │
 META_ABILITY_SCORES              ← 7项元能力评分
 ├── paradigm_switching          ← 范式切换分数（0-100）
@@ -521,7 +522,7 @@ COURSE_PACKAGE                   ← 课程包（类比 Typing Master 的 CSV �
 ### 3.2 会话统计聚合计算
 
 ```
-概念掌握率 = sum(concept_progress[concept_id].mastery_delta) / concept依赖深度
+概念掌握度 = clamp((计分正确题数 − 0.5 × 计分错误题数) / 4, 0, 1)（旧存档过渡见 4.2）
 范式切换分数 = avg(paradigm_switch_time_ms 的倒数) × 正确率权重
 元能力总分 = 7项元能力分数的加权平均（按训练次数加权）
 五层进度 = 每层已mastered概念数 / 该层总概念数
@@ -560,6 +561,16 @@ COURSE_PACKAGE                   ← 课程包（类比 Typing Master 的 CSV �
       "last_attempted_at": "number",
       "best_result":      "enum: partial/passed/mastered",
       "mastery_score":    "number (0-1)",
+      "legacy_mastery_score": "number (0-1), optional", // 无逐题证据的旧存档分数
+      "question_evidence": {
+        "<test_id>": {
+          "attempts": "integer",        // 包括重练
+          "scored_attempts": "integer", // 首答及到期复习
+          "first": "QuizAttempt",       // 保留首次结果
+          "scored": "QuizAttempt",      // 当前参与计分的结果
+          "last": "QuizAttempt"         // 最近一次提交
+        }
+      },
 
       // 每层状态（C5）
       "layer_progress": {
@@ -628,6 +639,14 @@ COURSE_PACKAGE                   ← 课程包（类比 Typing Master 的 CSV �
   }
 }
 ```
+
+### 4.2 掌握度与逐题证据（#37）
+
+探索和挑战共用 `localStorage` 的 `langmaster_progress[concept_id].question_evidence[test_id]`。每题只保存三个快照和两个计数。每个 `QuizAttempt` 含时间戳 `at`（毫秒）、正误 `correct`、入口 `mode`（explore / challenge）及作答类型 `kind`。
+
+- 首答（first）立即计分。距该题上次计分不足 24 小时的提交属于重练（retry），只更新最近作答和尝试次数，不延后复习时间。满 24 小时后的首次提交属于复习（review），替换该题的计分结果。
+- 每道题只取一次 `scored`。当前每个概念有 5 题，掌握阈值为 0.8。同一题答对 10 次得 0.25，3 道不同题全对得 0.75，4 对 1 错得 0.875。复习可能改变当前状态，历史最佳 `best_result` 始终保留。测验本轮正确率和挑战局内得分独立计算。
+- 旧存档缺少题号。保留历史尝试次数，首批新证据不足 4 道不同题时，取旧分和新分中的较高值。积累到 4 道不同题后只使用新证据。旧分不累加，也不倒推首答结果。
 
 ---
 
